@@ -1,7 +1,7 @@
 ---
 spec_id: 002-keep-tasks-in-postgres
 title: Keep tasks in Postgres
-status: approved
+status: building
 priority: P1
 shape: service-python
 parent: ika100-demo/taskboard35-gitops:001-persistent-tasks-in-postgres-viewed-and
@@ -184,3 +184,4 @@ PG* variables); read nothing else. No data migration from memory (system A2).
 
 - 2026-12-04 created from the system plan, with its criteria (spec 147)
 - 2026-12-04 approved
+- 2026-12-04 building
