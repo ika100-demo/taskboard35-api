@@ -12,10 +12,19 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import psycopg
+import pytest
 from fastapi.testclient import TestClient
 
 LIMIT_DETAIL = {"detail": "Task limit of 1000 reached"}
 UNAVAILABLE = {"detail": "Task store unavailable"}
+
+
+def _harness(request: pytest.FixtureRequest, name: str) -> Any:
+    """Return the harness fixture ``name``; fail (not error) while it is missing."""
+    try:
+        return request.getfixturevalue(name)
+    except pytest.FixtureLookupError:
+        pytest.fail(f"Postgres test harness ({name}) missing: add it to tests/conftest.py")
 
 
 def _create_app() -> Any:
@@ -24,7 +33,8 @@ def _create_app() -> Any:
     return create_app()
 
 
-def test_restart_keeps_tasks_and_ids_grow(postgres_server: Any) -> None:  # AC-002.1
+def test_restart_keeps_tasks_and_ids_grow(request: pytest.FixtureRequest) -> None:  # AC-002.1
+    _harness(request, "postgres_server")
     created = []
     with TestClient(_create_app()) as first:
         for title, due in [("a", "2026-01-01"), ("b", None), ("c", "2025-05-05")]:
@@ -44,8 +54,9 @@ def test_restart_keeps_tasks_and_ids_grow(postgres_server: Any) -> None:  # AC-0
 
 
 def test_two_instances_start_together_on_empty_database(  # AC-002.2
-    empty_database_url: str,
+    request: pytest.FixtureRequest,
 ) -> None:
+    _harness(request, "empty_database_url")
     apps = [_create_app(), _create_app()]
     clients = [TestClient(app) for app in apps]
 
@@ -78,7 +89,10 @@ def test_two_instances_start_together_on_empty_database(  # AC-002.2
         assert list_body == []
 
 
-def test_task_created_on_one_instance_is_listed_by_both(postgres_server: Any) -> None:  # AC-002.3
+def test_task_created_on_one_instance_is_listed_by_both(  # AC-002.3
+    request: pytest.FixtureRequest,
+) -> None:
+    _harness(request, "postgres_server")
     with TestClient(_create_app()) as a, TestClient(_create_app()) as b:
         created = a.post("/tasks", json={"title": "shared", "due_date": "2026-12-24"})
         assert created.status_code == 201
@@ -95,7 +109,8 @@ def test_task_created_on_one_instance_is_listed_by_both(postgres_server: Any) ->
             assert client.get("/tasks").json() == [task, other.json()]
 
 
-def test_concurrent_creates_at_999_allow_one(postgres_server: Any) -> None:  # AC-002.4
+def test_concurrent_creates_at_999_allow_one(request: pytest.FixtureRequest) -> None:  # AC-002.4
+    postgres_server = _harness(request, "postgres_server")
     with psycopg.connect(postgres_server.url(), autocommit=True) as conn:
         conn.execute("INSERT INTO task (title) SELECT 't' || g FROM generate_series(1, 999) g")
 
@@ -128,7 +143,8 @@ def _timed(call: Callable[[], Any]) -> tuple[Any, float]:
     return response, time.monotonic() - start
 
 
-def test_database_down_answers_503_quickly(postgres_server: Any) -> None:  # AC-002.5
+def test_database_down_answers_503_quickly(request: pytest.FixtureRequest) -> None:  # AC-002.5
+    postgres_server = _harness(request, "postgres_server")
     with TestClient(_create_app()) as client:
         assert client.post("/tasks", json={"title": "before outage"}).status_code == 201
         postgres_server.stop()
@@ -159,7 +175,8 @@ def test_database_down_answers_503_quickly(postgres_server: Any) -> None:  # AC-
     assert titles == ["before outage"]
 
 
-def test_service_recovers_when_database_returns(postgres_server: Any) -> None:  # AC-002.6
+def test_service_recovers_when_database_returns(request: pytest.FixtureRequest) -> None:  # AC-002.6
+    postgres_server = _harness(request, "postgres_server")
     with TestClient(_create_app()) as client:
         assert client.get("/tasks").status_code == 200
         postgres_server.stop()
