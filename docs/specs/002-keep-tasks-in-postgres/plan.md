@@ -17,6 +17,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Add the Database layer, the task schema and the Postgres test harness
     files: [src/taskboard35_api/db.py, src/taskboard35_api/tasks/schema.py, tests/conftest.py, tests/test_db.py, docs/env-vars.md]
