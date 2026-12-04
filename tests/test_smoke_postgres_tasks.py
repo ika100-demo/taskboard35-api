@@ -35,10 +35,37 @@ def test_smoke_created_task_is_listed_on_every_replica(smoke_base_url: str) -> N
 
 @pytest.mark.smoke
 def test_smoke_list_stable_across_replicas(smoke_base_url: str) -> None:
-    """Read-only companion check; not a criterion test."""
-    for _ in range(10):
+    """Read-only companion check; not a criterion test.
+
+    With one shared store every replica answers with the same tasks, so reads in a row
+    return the identical list (nothing is added by this test, and only a concurrent writer
+    may append). Separate in-memory replicas would answer with differing lists.
+    """
+    snapshots: list[list[dict]] = []
+    for _ in range(20):
         status, listed = _request(smoke_base_url, "GET")
         assert status == 200
         assert isinstance(listed, list)
         ids = [task["id"] for task in listed]
-        assert ids == sorted(ids)
+        assert all(isinstance(i, int) for i in ids)
+        assert ids == sorted(set(ids)), "ids must be unique and ascending"
+        for task in listed:
+            assert set(task) == {"id", "title", "due_date"}
+            assert isinstance(task["title"], str)
+            assert task["due_date"] is None or isinstance(task["due_date"], str)
+        snapshots.append(listed)
+    # Later reads only ever contain the earlier tasks (a shared store never loses any).
+    first_ids = {task["id"] for task in snapshots[0]}
+    for later in snapshots[1:]:
+        assert first_ids <= {task["id"] for task in later}
+    # Replicas agree: the oldest tasks are identical in every response.
+    for later in snapshots[1:]:
+        assert later[: len(snapshots[0])] == snapshots[0]
+
+
+@pytest.mark.smoke
+def test_smoke_ready_reports_database_check(smoke_base_url: str) -> None:
+    """Read-only companion check: /ready is backed by the database check; not a criterion test."""
+    with urllib.request.urlopen(smoke_base_url + "/ready", timeout=10) as response:
+        assert response.status == 200
+        assert json.load(response) == {"status": "ready"}
