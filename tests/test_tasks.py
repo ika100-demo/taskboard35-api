@@ -30,7 +30,9 @@ def test_create_task_with_due_date(client: TestClient) -> None:  # AC-001.1
     response = client.post("/tasks", json={"title": "Buy milk", "due_date": "2026-12-24"})
     assert response.status_code == 201
     body = response.json()
+    assert set(body) == {"id", "title", "due_date"}
     assert isinstance(body["id"], int)
+    assert not isinstance(body["id"], bool)
     assert body["id"] > 0
     assert body["title"] == "Buy milk"
     assert body["due_date"] == "2026-12-24"
@@ -98,12 +100,27 @@ def test_title_of_200_characters_accepted(client: TestClient) -> None:  # AC-001
     assert response.json()["title"] == title
 
 
-@pytest.mark.parametrize("due", ["24.12.2026", "2026-02-30", "2026-12-24T10:00:00"])
-def test_invalid_due_date_rejected(client: TestClient, due: str) -> None:  # AC-001.5
-    response = client.post("/tasks", json={"title": "x", "due_date": due})
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        ({"title": "x", "due_date": "24.12.2026"}, "due_date"),
+        ({"title": "x", "due_date": "2026-02-30"}, "due_date"),
+        ({"title": "x", "due_date": "2026-12-24T10:00:00"}, "due_date"),
+        ({"title": "x", "due_date": 20261224}, "due_date"),
+        ({"title": "x", "due_date": True}, "due_date"),
+        (["not", "an", "object"], None),
+    ],
+)
+def test_invalid_due_date_rejected(  # AC-001.5
+    client: TestClient, payload: object, field: str | None
+) -> None:
+    response = client.post("/tasks", json=payload)
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert any(err["loc"][-1] == "due_date" for err in detail)
+    if field is None:
+        assert any(err["loc"] == ["body"] for err in detail)
+    else:
+        assert any(err["loc"][-1] == field for err in detail)
     after = client.get("/tasks")
     assert after.status_code == 200
     assert after.json() == []
@@ -113,6 +130,17 @@ def test_fresh_service_lists_no_tasks(client: TestClient) -> None:  # AC-001.6
     response = client.get("/tasks")
     assert response.status_code == 200
     assert response.json() == []
+
+    created = client.post("/tasks", json={"title": "before restart"})
+    assert created.status_code == 201
+    assert len(client.get("/tasks").json()) == 1
+
+    # Simulate a restart: a fresh store module instance, as in a new process.
+    store = importlib.import_module("taskboard35_api.tasks.store")
+    importlib.reload(store)
+    after = client.get("/tasks")
+    assert after.status_code == 200
+    assert after.json() == []
 
 
 def test_task_limit_of_1000(client: TestClient) -> None:  # AC-001.7
