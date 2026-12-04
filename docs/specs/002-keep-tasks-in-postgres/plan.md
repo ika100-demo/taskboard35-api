@@ -10,6 +10,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t4
     title: Add the postgresql devbox package
     files: [devbox.json, devbox.lock]
