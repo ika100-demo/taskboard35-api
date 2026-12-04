@@ -1,4 +1,4 @@
-"""Tasks feature: create and list tasks in memory."""
+"""Tasks feature: create and list tasks stored in Postgres."""
 
 from __future__ import annotations
 

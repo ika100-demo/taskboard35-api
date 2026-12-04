@@ -2,24 +2,8 @@
 
 from __future__ import annotations
 
-import importlib
-from collections.abc import Iterator
-
 import pytest
 from fastapi.testclient import TestClient
-
-
-@pytest.fixture(autouse=True)
-def _fresh_store() -> Iterator[None]:
-    """Start each test with an empty store when the store exists (the feature builds it)."""
-    try:
-        store = importlib.import_module("taskboard35_api.tasks.store")
-    except ModuleNotFoundError:
-        yield
-        return
-    store.task_store.clear()
-    yield
-    store.task_store.clear()
 
 
 def _ids(tasks: list[dict]) -> list[int]:
@@ -121,23 +105,6 @@ def test_invalid_due_date_rejected(  # AC-001.5
         assert any(err["loc"] == ["body"] for err in detail)
     else:
         assert any(err["loc"][-1] == field for err in detail)
-    after = client.get("/tasks")
-    assert after.status_code == 200
-    assert after.json() == []
-
-
-def test_fresh_service_lists_no_tasks(client: TestClient) -> None:  # AC-001.6
-    response = client.get("/tasks")
-    assert response.status_code == 200
-    assert response.json() == []
-
-    created = client.post("/tasks", json={"title": "before restart"})
-    assert created.status_code == 201
-    assert len(client.get("/tasks").json()) == 1
-
-    # Simulate a restart: a fresh store module instance, as in a new process.
-    store = importlib.import_module("taskboard35_api.tasks.store")
-    importlib.reload(store)
     after = client.get("/tasks")
     assert after.status_code == 200
     assert after.json() == []

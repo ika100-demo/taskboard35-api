@@ -1,10 +1,16 @@
-"""In-memory task store."""
+"""Postgres-backed task store."""
 
 from __future__ import annotations
 
-import threading
+from datetime import date
 
+import structlog
+from fastapi import Request
+
+from ..db import Database, DatabaseUnavailableError
 from .schemas import Task
+
+logger = structlog.get_logger()
 
 
 class TaskLimitReachedError(Exception):
@@ -15,40 +21,61 @@ class TaskLimitReachedError(Exception):
         self.limit = limit
 
 
-class TaskStore:
-    """Thread-safe in-memory list of tasks with an id counter."""
+class TaskStoreUnavailableError(Exception):
+    """Raised when the database behind the store cannot be used."""
 
-    def __init__(self, limit: int = 1000) -> None:
+
+class TaskStore:
+    """Tasks kept in Postgres; safe across processes."""
+
+    def __init__(self, db: Database, limit: int = 1000) -> None:
+        self._db = db
         self._limit = limit
-        self._tasks: list[Task] = []
-        self._next_id = 1
-        self._lock = threading.Lock()
 
     def add(self, title: str, due_date: str | None) -> Task:
         """Store a new task; raise TaskLimitReachedError at the limit."""
-        with self._lock:
-            if len(self._tasks) >= self._limit:
-                raise TaskLimitReachedError(self._limit)
-            task = Task(id=self._next_id, title=title, due_date=due_date)
-            self._next_id += 1
-            self._tasks.append(task)
-            return task
+        due = date.fromisoformat(due_date) if due_date is not None else None
+        try:
+            with self._db.connection() as conn, conn.transaction():
+                conn.execute("LOCK TABLE task IN EXCLUSIVE MODE")
+                row = conn.execute("SELECT count(*) FROM task").fetchone()
+                if row is not None and row[0] >= self._limit:
+                    raise TaskLimitReachedError(self._limit)
+                row = conn.execute(
+                    "INSERT INTO task (title, due_date) VALUES (%s, %s) "
+                    "RETURNING id, title, due_date",
+                    (title, due),
+                ).fetchone()
+        except DatabaseUnavailableError as exc:
+            raise self._unavailable(exc) from exc
+        if row is None:  # INSERT ... RETURNING always yields a row
+            raise TaskStoreUnavailableError("Task store unavailable")
+        return _to_task(row)
 
     def list(self) -> list[Task]:
-        """Return a copy of all tasks in creation order."""
-        with self._lock:
-            return [*self._tasks]
+        """Return all tasks ordered by id."""
+        try:
+            with self._db.connection() as conn:
+                rows = conn.execute("SELECT id, title, due_date FROM task ORDER BY id").fetchall()
+        except DatabaseUnavailableError as exc:
+            raise self._unavailable(exc) from exc
+        return [_to_task(row) for row in rows]
 
-    def clear(self) -> None:
-        """Remove all tasks and reset the id counter to 1."""
-        with self._lock:
-            self._tasks.clear()
-            self._next_id = 1
+    @staticmethod
+    def _unavailable(exc: Exception) -> TaskStoreUnavailableError:
+        logger.warning("task_store_unavailable", error=type(exc).__name__)
+        return TaskStoreUnavailableError("Task store unavailable")
 
 
-task_store = TaskStore()
+def _to_task(row: tuple[int, str, date | None]) -> Task:
+    return Task(
+        id=row[0],
+        title=row[1],
+        due_date=row[2].isoformat() if row[2] is not None else None,
+    )
 
 
-def get_task_store() -> TaskStore:
-    """FastAPI dependency returning the process-wide store."""
-    return task_store
+def get_task_store(request: Request) -> TaskStore:
+    """FastAPI dependency returning the application's store."""
+    store: TaskStore = request.app.state.task_store
+    return store
