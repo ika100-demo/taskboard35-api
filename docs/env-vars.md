@@ -9,6 +9,15 @@ Configuration is read exclusively from environment variables. Defaults below are
 | `PORT` | `8080` | HTTP port the service listens on. |
 | `LOG_LEVEL` | `INFO` | Logging level. One of `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
 
+## Database
+
+Set by the platform for a component with `uses: [postgres]`. The value is read when the first connection is opened, not at import, and is never logged.
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | _(unset)_ | Preferred. Connection URL of the Postgres database, e.g. `postgresql://user:password@host:5432/dbname`. |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | _(unset)_ | Standard libpq variables, used only when `DATABASE_URL` is unset or empty. |
+
 ## Observability
 
 | Variable | Default | Description |

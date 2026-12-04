@@ -24,6 +24,7 @@ tasks:
     covers: [AC-002.2, AC-002.5, AC-002.6]
     parallel_safe: true
     depends_on: [t1, t4]
+    done: true
   - id: t3
     title: Back the task store with Postgres and wire it into the app factory and readiness
     files: [src/taskboard35_api/tasks/store.py, src/taskboard35_api/tasks/api.py, src/taskboard35_api/tasks/schemas.py, src/taskboard35_api/tasks/__init__.py, src/taskboard35_api/main.py, tests/conftest.py, tests/test_task_store.py]
