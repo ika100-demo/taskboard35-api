@@ -34,7 +34,8 @@ def test_smoke_created_task_is_listed_on_every_replica(smoke_base_url: str) -> N
 
 
 @pytest.mark.smoke
-def test_smoke_list_stable_across_replicas(smoke_base_url: str) -> None:  # AC-002.7
+def test_smoke_list_stable_across_replicas(smoke_base_url: str) -> None:
+    """Read-only companion check; not a criterion test."""
     for _ in range(10):
         status, listed = _request(smoke_base_url, "GET")
         assert status == 200

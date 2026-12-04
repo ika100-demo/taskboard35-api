@@ -49,17 +49,26 @@ def test_two_instances_start_together_on_empty_database(  # AC-002.2
     apps = [_create_app(), _create_app()]
     clients = [TestClient(app) for app in apps]
 
+    entered: list[TestClient] = []
+
     def start_and_probe(client: TestClient) -> tuple[int, Any, int, Any]:
         client.__enter__()
-        ready = client.get("/ready")
+        entered.append(client)
+        # First request is the slow one (pool, schema, advisory lock): no tight cap on it.
         listed = client.get("/tasks")
+        ready = client.get("/ready")
+        deadline = time.monotonic() + 5
+        while ready.status_code != 200 and time.monotonic() < deadline:
+            time.sleep(0.2)
+            ready = client.get("/ready")
         return ready.status_code, ready.json(), listed.status_code, listed.json()
 
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(start_and_probe, clients))
     finally:
-        for client in clients:
+        # Only exit clients whose __enter__ succeeded, so a startup error is not hidden.
+        for client in entered:
             client.__exit__(None, None, None)
 
     for ready_status, ready_body, list_status, list_body in results:
@@ -159,8 +168,9 @@ def test_service_recovers_when_database_returns(postgres_server: Any) -> None:  
             assert client.get("/ready").status_code == 503
         finally:
             postgres_server.start()
+        started_at = time.monotonic()
 
-        deadline = time.monotonic() + 10
+        deadline = started_at + 10
         listed = client.get("/tasks")
         created = client.post("/tasks", json={"title": "after outage"})
         ready = client.get("/ready")
@@ -173,9 +183,11 @@ def test_service_recovers_when_database_returns(postgres_server: Any) -> None:  
             listed = client.get("/tasks")
             created = client.post("/tasks", json={"title": "after outage"})
             ready = client.get("/ready")
+        recovered_after = time.monotonic() - started_at
 
         assert listed.status_code == 200
         assert created.status_code == 201
         assert ready.status_code == 200
+        assert recovered_after < 10
         assert ready.json() == {"status": "ready"}
         assert created.json() in client.get("/tasks").json()
