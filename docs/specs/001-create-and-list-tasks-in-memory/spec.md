@@ -25,7 +25,7 @@ As a client of the Task API, I want to list all tasks, so that I can show what i
 - **AC-001.3** Given tasks were created, when a client sends `GET /tasks`, then the response is `200` with a JSON array that contains every created task with the same `id`, `title` and `due_date` as returned on creation, ordered by creation (oldest first), and each new task has an `id` greater than every earlier one. (smoke)
 - **AC-001.4** Given a running service, when a client sends `POST /tasks` whose `title` is missing, not a string, empty, only whitespace, or longer than 200 characters, then the response is `422` with an error body naming the field `title`, and no task is added to `GET /tasks`.
 - **AC-001.5** Given a running service, when a client sends `POST /tasks` whose `due_date` is not a calendar date in the form `YYYY-MM-DD` (for example `"24.12.2026"`, `"2026-02-30"` or `"2026-12-24T10:00:00"`), then the response is `422` with an error body naming the field `due_date`, and no task is added to `GET /tasks`.
-- **AC-001.6** Given a freshly started service, when a client sends `GET /tasks`, then the response is `200` with `[]`; tasks created before a restart are gone after it.
+- ~~**AC-001.6**~~ superseded by AC-002.1 on 2026-12-04: Given a freshly started service, when a client sends `GET /tasks`, then the response is `200` with `[]`; tasks created before a restart are gone after it.
 - **AC-001.7** Given 1000 tasks already exist, when a client sends another valid `POST /tasks`, then the response is `409` with an error body saying the task limit of 1000 is reached, and `GET /tasks` still returns 1000 tasks.
 
 ## Non-goals
@@ -60,3 +60,4 @@ As a client of the Task API, I want to list all tasks, so that I can show what i
 - 2026-12-04 approved
 - 2026-12-04 building
 - 2026-12-04 done
+- 2026-12-04 AC-001.6 superseded by AC-002.1

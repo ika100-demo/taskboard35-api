@@ -1,0 +1,59 @@
+{
+  "commit": "009d8ea383a03d64f9d707e158b77cf9228b8919",
+  "errors": {
+    "body": {
+      "field": "loc",
+      "list": "detail",
+      "message": "msg",
+      "rule": "type"
+    },
+    "status": 422,
+    "unlisted": {
+      "message": "The task could not be created. Please try again later."
+    }
+  },
+  "gitops_app": "ika100-demo/taskboard35-gitops",
+  "plan_id": "001-persistent-tasks-in-postgres-viewed-and",
+  "repo": "taskboard35-api",
+  "rules": [
+    {
+      "consumers": [
+        "taskboard35-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "missing",
+      "kind": "required",
+      "provider": "taskboard35-api",
+      "role": "provider",
+      "status": 422,
+      "value": true
+    },
+    {
+      "consumers": [
+        "taskboard35-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "string_too_long",
+      "kind": "max_length",
+      "provider": "taskboard35-api",
+      "role": "provider",
+      "status": 422,
+      "value": 200
+    },
+    {
+      "consumers": [
+        "taskboard35-web"
+      ],
+      "endpoint": "POST /tasks",
+      "field": "title",
+      "id": "string_too_short",
+      "kind": "min_length",
+      "provider": "taskboard35-api",
+      "role": "provider",
+      "status": 422,
+      "value": 1
+    }
+  ]
+}
