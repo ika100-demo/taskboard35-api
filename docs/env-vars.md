@@ -15,7 +15,7 @@ Set by the platform for a component with `uses: [postgres]`. The value is read w
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | _(unset)_ | Preferred. Connection URL of the Postgres database, e.g. `postgresql://user:password@host:5432/dbname`. |
+| `DATABASE_URL` | _(unset)_ | Preferred. Connection URL of the Postgres database, e.g. `postgresql://user:password@host:5432/dbname`. <!-- pragma: allowlist secret --> |
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` | _(unset)_ | Standard libpq variables, used only when `DATABASE_URL` is unset or empty. |
 
 ## Observability

@@ -14,7 +14,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from taskboard35_api.main import app
-from taskboard35_api.tasks import store
 from taskboard35_api.tasks.schema import ensure_schema
 
 
@@ -123,12 +122,6 @@ def empty_database_url(postgres_server: PostgresServer, monkeypatch: pytest.Monk
     url = postgres_server.create_database()
     monkeypatch.setenv("DATABASE_URL", url)
     return url
-
-
-@pytest.fixture(autouse=True)
-def _clear_task_store() -> None:
-    """Start every test with an empty task store and ids from 1."""
-    store.task_store.clear()
 
 
 @pytest.fixture()

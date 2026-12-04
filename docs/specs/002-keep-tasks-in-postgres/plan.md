@@ -31,6 +31,7 @@ tasks:
     covers: [AC-002.1, AC-002.2, AC-002.3, AC-002.4, AC-002.5, AC-002.6, AC-002.7]
     parallel_safe: true
     depends_on: [t2]
+    done: true
 human_steps:
   - Amend spec 001 to remove its non-goal "Persistent storage (a database)", as spec 002 asks (/component:spec --amend 001 ...)
 ---
